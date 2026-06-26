@@ -2,49 +2,84 @@
 
 [![CI](https://github.com/sjqtentacles/sml-clipper/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-clipper/actions/workflows/ci.yml)
 
-2D polygon Boolean operations for Standard ML using the **Sutherland-Hodgman**
-algorithm. Computes the intersection (clip) of two convex polygons.
+2D polygon geometry and convex Boolean operations for Standard ML. Provides
+polygon measures (area, perimeter, centroid, bounding box, orientation,
+convexity), point-in-polygon queries, total segment intersection, a convex hull
+(Andrew's monotone chain), convex intersection (Sutherland-Hodgman), and a
+convex union built on the hull.
+
+Polygons are vertex lists (`point list`), implicitly closed.
 
 ## API sketch
 
 ```sml
-(* Two overlapping unit squares *)
+type point = real * real
+datatype orientation = CW | CCW | Degenerate
+
+(* measures *)
+val signedArea    : point list -> real          (* +CCW, -CW *)
+val area          : point list -> real
+val perimeter     : point list -> real
+val centroid      : point list -> point
+val boundingBox   : point list -> {min:point, max:point}
+val orientationOf : point list -> orientation
+val isConvex      : point list -> bool
+
+(* point queries *)
+val pointInPolygon : point list -> point -> bool   (* boundary counts as inside *)
+val onBoundary     : point list -> point -> bool
+
+(* segments / hull *)
+val segmentIntersect : (point*point) -> (point*point) -> point option
+val convexHull       : point list -> point list    (* CCW *)
+
+(* Boolean operations *)
+val intersect : point list -> point list -> point list   (* convex clip *)
+val union     : point list -> point list -> point list   (* convex union via hull *)
+```
+
+## Examples
+
+```sml
 val squareA = [(0.0,0.0),(2.0,0.0),(2.0,2.0),(0.0,2.0)]
 val squareB = [(1.0,1.0),(3.0,1.0),(3.0,3.0),(1.0,3.0)]
 
-(* Intersection polygon *)
-val isect : Clipper.point list = Clipper.intersect squareA squareB
-(* [(1.0,1.0),(2.0,1.0),(2.0,2.0),(1.0,2.0)]  — a unit square, area = 1.0 *)
+val isect = Clipper.intersect squareA squareB   (* unit square, area 1.0 *)
+val a     = Clipper.area isect                   (* 1.0 *)
+val c     = Clipper.centroid squareA             (* (1.0, 1.0) *)
+val ins   = Clipper.pointInPolygon squareA (1.0,1.0)  (* true *)
 
-(* Union (simple concatenation — not a geometric union) *)
-val u : Clipper.point list = Clipper.union squareA squareB
+(* two adjacent unit squares -> a 2x1 rectangle (area 2) *)
+val u = Clipper.union
+          [(0.0,0.0),(1.0,0.0),(1.0,1.0),(0.0,1.0)]
+          [(1.0,0.0),(2.0,0.0),(2.0,1.0),(1.0,1.0)]
 ```
 
-## Algorithm
+## Algorithms
 
-`intersect subject clip` clips `subject` against each edge of `clip` in
-sequence (Sutherland-Hodgman). For each edge of `clip`, points of `subject`
-that lie outside the half-plane are removed and edge-crossing intersection
-points are inserted.
+- `intersect subject clip` clips `subject` against each edge of the **convex**
+  `clip` polygon (Sutherland-Hodgman).
+- `convexHull` uses Andrew's monotone chain (lexicographic sort + lower/upper
+  chains), returning vertices in CCW order with no collinear interior points.
+- `union a b = convexHull (a @ b)`.
+- `pointInPolygon` uses the ray-crossing test; points on the boundary count as
+  inside.
 
-## Types
+## Scope and limitations
 
-```sml
-type point = real * real
-```
-
-## Known limitations
-
-- **Convex clip polygon only**: Sutherland-Hodgman requires the *clip* polygon
-  to be convex. The *subject* polygon may be non-convex, but the result may
-  be incorrect for concave subjects (the algorithm may produce a polygon with
-  self-intersections).
-- **`union` is a stub**: `Clipper.union` returns the concatenation of the two
-  vertex lists — it is not a true geometric union. Use `intersect` only for
-  correctness-critical code.
-- **No difference / XOR**: only intersection and the stub union are implemented.
-- Degenerate inputs (empty polygons, collinear edges) are handled gracefully
-  (returns `[]` or the original polygon) but not validated.
+- **Convex `intersect`**: Sutherland-Hodgman requires the *clip* polygon to be
+  convex. The *subject* may be non-convex, but the result can be wrong for
+  concave subjects.
+- **Convex `union`**: the union is the convex hull of all vertices. This is
+  exact when the true union is convex (overlapping or adjacent convex polygons)
+  and an over-approximation otherwise. It is no longer the old vertex-list
+  concatenation stub. There is still no general (concave) union / difference /
+  XOR — those need a Weiler-Atherton or Vatti clipper.
+- `segmentIntersect` returns `NONE` for parallel/collinear segments (no single
+  crossing point) and for crossings that fall outside either finite segment.
+- Degenerate inputs (fewer than 3 vertices, zero area) are handled gracefully:
+  `signedArea`/`area` return `0.0`, `centroid` falls back to the vertex average,
+  `isConvex` returns `false`.
 
 ## Installing with smlpkg
 
@@ -75,10 +110,10 @@ sml.pkg
 Makefile
 lib/github.com/sjqtentacles/sml-clipper/
   clipper.sig     CLIPPER signature
-  clipper.sml     Sutherland-Hodgman intersect + stub union
+  clipper.sml     polygon geometry, PIP, convex hull, intersect + convex union
   clipper.mlb
 test/
-  test.sml        overlapping squares vertex-count and area tests
+  test.sml        area/orientation/PIP/hull/segmentIntersect/intersect/union
 ```
 
 ## License
