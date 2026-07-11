@@ -94,6 +94,34 @@ Reference from your `.mlb`:
 lib/github.com/sjqtentacles/sml-clipper/clipper.mlb
 ```
 
+## Example
+
+`make example` builds and runs [`examples/demo.sml`](examples/demo.sml), which
+computes measures, point queries, a convex hull, and convex Boolean ops over
+literal polygons (output is byte-identical under MLton and Poly/ML):
+
+```
+Convex pentagon [(0,0),(4,0),(6,2),(3,5),(-1,3)]:
+  signedArea    = 23.0000
+  area          = 23.0000
+  perimeter     = 18.7055
+  centroid      = (2.3478, 2.1449)
+  boundingBox   = {min=(~1.0000, 0.0000), max=(6.0000, 5.0000)}
+  orientationOf = CCW
+  isConvex      = true
+
+Point queries:
+  pointInPolygon (3,2)   = true
+  pointInPolygon (10,10) = false
+
+convexHull of the pentagon vertices plus 3 interior points:
+  hull = [(~1.0000, 3.0000), (0.0000, 0.0000), (4.0000, 0.0000), (6.0000, 2.0000), (3.0000, 5.0000)]
+
+Overlapping squares [0,4]x[0,4] and [2,6]x[2,6]:
+  intersect = [(2.0000, 2.0000), (4.0000, 2.0000), (4.0000, 4.0000), (2.0000, 4.0000)]
+  union     = [(0.0000, 0.0000), (4.0000, 0.0000), (6.0000, 2.0000), (6.0000, 6.0000), (2.0000, 6.0000), (0.0000, 4.0000)]
+```
+
 ## Building and testing
 
 ```sh
