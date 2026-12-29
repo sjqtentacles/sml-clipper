@@ -32,7 +32,8 @@ sig
   val convexHull : point list -> point list   (* CCW, no collinear interior pts *)
 
   (* ---- Boolean operations ---- *)
-  (* Convex clip: clip `subject` against the convex polygon `clip`. *)
+  (* Convex clip: clip `subject` against the convex polygon `clip`, given in
+     either winding order. Empty when `clip` has no area. *)
   val intersect : point list -> point list -> point list
 
   (* Convex union: the convex hull of all vertices of both polygons. Exact when
