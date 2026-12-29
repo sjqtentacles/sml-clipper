@@ -64,8 +64,9 @@ val u = Clipper.union
   chains), returning vertices in CCW order with no collinear interior points.
 - `union a b = convexHull (a @ b)`.
 - `pointInPolygon` uses the ray-crossing test; points on the boundary count as
-  inside. "On the boundary" means within `1e-9` of the polygon's larger
-  bounding-box side.
+  inside. "On the boundary" means within a distance that depends on the larger
+  bounding-box side `w`: `1e-9 * w` up to `w = 1`, then `1e-9`, and `1e-12 * w`
+  above `w = 1000` (plus `1e-15` of the largest coordinate, for rounding).
 
 ## Scope and limitations
 

@@ -20,12 +20,19 @@ struct
                        (x0,y0,x0,y0) rest
         in Real.max (c - a, d - b) end
 
-  fun slack rel pts =
-    let
-      val mag = List.foldl (fn ((x,y),m) =>
-                              Real.max (m, Real.max (Real.abs x, Real.abs y)))
-                           0.0 pts
-    in rel * extent pts + 1.0E~15 * mag end
+  fun rounding pts =
+    1.0E~15 * List.foldl (fn ((x,y),m) =>
+                            Real.max (m, Real.max (Real.abs x, Real.abs y)))
+                         0.0 pts
+
+  fun slack rel pts = rel * extent pts + rounding pts
+
+  (* Half-width of the band that counts as "on the boundary": 1e-9 of the
+     extent up to extent 1, then 1e-9 until 1e-12 of the extent is more. A
+     plain 1e-9 of the extent would be a whole unit for a polygon 1e9 wide. *)
+  fun boundarySlack pts =
+    let val w = extent pts
+    in Real.min (1.0E~9 * w, Real.max (1.0E~9, 1.0E~12 * w)) + rounding pts end
 
   (* The same as a threshold for areas and cross products. *)
   fun areaSlack pts = extent pts * slack 1.0E~12 pts
@@ -113,17 +120,26 @@ struct
       else
         let
           (* All cross products of consecutive edge turns must share one sign. *)
-          fun turn i = cross (nth (pts, i),
-                              nth (pts, (i+1) mod n),
-                              nth (pts, (i+2) mod n))
-          val tol = areaSlack pts
+          val still = slack 1.0E~12 pts
+          (* A turn is collinear when moving a vertex by `still` could undo it.
+             The bound uses the two edges, not the whole polygon, so a dent with
+             short edges in a large polygon is still seen. *)
+          fun turn i =
+            let
+              val a = nth (pts, i)
+              val b = nth (pts, (i+1) mod n)
+              val c = nth (pts, (i+2) mod n)
+              val t = cross (a, b, c)
+            in
+              if Real.abs t <= still * (dist (a, b) + dist (b, c)) then 0.0 else t
+            end
           (* `sign` is still 0 at the end when every turn was collinear. *)
           fun loop i sign =
             if i >= n then sign <> 0
             else
               let val c = turn i
               in
-                if Real.abs c <= tol then loop (i+1) sign
+                if Real.== (c, 0.0) then loop (i+1) sign
                 else
                   let val s = if c > 0.0 then 1 else ~1
                   in case sign of
@@ -134,7 +150,6 @@ struct
           (* A ring that winds once goes out and back once along each axis; one
              that winds several times (a star) turns one way throughout but
              reverses more often. *)
-          val still = slack 1.0E~12 pts
           fun reversals coord =
             let
               fun step i =
@@ -165,7 +180,7 @@ struct
   fun onBoundary pts p =
     let
       val n = List.length pts
-      val tol = slack 1.0E~9 pts
+      val tol = boundarySlack pts
       fun loop i =
         if i >= n then false
         else if onSegment tol (nth (pts, i), nth (pts, (i+1) mod n)) p then true

@@ -163,5 +163,21 @@ fun run () = let
   val () = checkBool "edge that doubles back" (false, C.isConvex
              [(0.0,0.0),(4.0,0.0),(4.0,3.0),(4.0,2.0),(4.0,4.0),(0.0,4.0)])
   val () = checkBool "collinear points" (false, C.isConvex [(0.0,0.0),(1.0,0.0),(2.0,0.0)])
+  val () = section "large polygons keep a narrow boundary"
+  fun square k = [(0.0,0.0),(k,0.0),(k,k),(0.0,k)]
+  val () = checkBool "one unit outside a 2^30 square"
+             (false, C.pointInPolygon (square 1073741824.0) (1073741825.0,5E8))
+  val () = checkBool "corner of a 2^30 square"
+             (true, C.pointInPolygon (square 1073741824.0) (1073741824.0,1073741824.0))
+  val () = checkBool "half a millimetre outside a 1000 km square"
+             (false, C.onBoundary (square 1E6) (1000000.0005,5E5))
+  val () = checkBool "edge midpoint, projected metres" (true, C.onBoundary
+             [(5000000.0,5000000.0),(5000100.1,5000033.3),(5000000.0,5000200.0)]
+             (5000050.05,5000016.65))
+  fun dent h = [(0.0,0.0),(1E6,0.0),(1E6,1E6),(5E5,5E5),(5E5-h,5E5-2.0*h),(5E5-3.0*h,5E5-3.0*h)]
+  val () = checkBool "short dent in a large polygon" (false, C.isConvex (dent 0.5))
+  val () = checkBool "short dent, clockwise" (false, C.isConvex (List.rev (dent 0.01)))
+  val () = checkBool "point on a long slanted edge" (true, C.isConvex
+             [(0.0,0.0),(1E6,0.0),(1E6,3E5),(1E5,3E4),(0.1,0.03)])
 
 in Harness.run () end end
