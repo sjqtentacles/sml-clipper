@@ -58,12 +58,15 @@ val u = Clipper.union
 ## Algorithms
 
 - `intersect subject clip` clips `subject` against each edge of the **convex**
-  `clip` polygon (Sutherland-Hodgman).
+  `clip` polygon (Sutherland-Hodgman). `clip` may wind either way; the result
+  is `[]` when it has no area.
 - `convexHull` uses Andrew's monotone chain (lexicographic sort + lower/upper
   chains), returning vertices in CCW order with no collinear interior points.
 - `union a b = convexHull (a @ b)`.
 - `pointInPolygon` uses the ray-crossing test; points on the boundary count as
-  inside.
+  inside. "On the boundary" means within a distance that depends on the larger
+  bounding-box side `w`: `1e-9 * w` up to `w = 1`, then `1e-9`, and `1e-12 * w`
+  above `w = 1000` (plus `1e-15` of the largest coordinate, for rounding).
 
 ## Scope and limitations
 
